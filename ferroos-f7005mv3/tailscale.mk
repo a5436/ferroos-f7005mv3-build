@@ -16,7 +16,7 @@ define Package/ferro-tailscale
   SUBMENU:=VPN
   TITLE:=Tailscale for FerroOS (F7005MV3)
   URL:=https://github.com/GuNanOvO/openwrt-tailscale
-  DEPENDS:=+ca-bundle +kmod-tun
+  DEPENDS:=+ca-bundle +kmod-npu-tun
   PROVIDES:=tailscale
 endef
 
