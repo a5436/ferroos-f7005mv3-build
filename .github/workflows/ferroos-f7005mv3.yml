@@ -54,11 +54,13 @@ jobs:
           if test -L package/feeds/packages/tailscale; then
             unlink package/feeds/packages/tailscale
           fi
+          rm -f tmp/.packageinfo tmp/.config-package.in
           cp ../ferroos-f7005mv3/f7005mv3.defconfig .config
           make defconfig
+          grep -E '^(# )?CONFIG_(PACKAGE_ferro-tailscale|PACKAGE_kmod-tun|SIGNATURE_CHECK)' .config || true
           for setting in TARGET_zte_zx279133_DEVICE_zte_f7005mv3 TARGET_ROOTFS_SQUASHFS \
             PACKAGE_ferro-web PACKAGE_zte-core BUSYBOX_CONFIG_PASSWD \
-            PACKAGE_tailscale PACKAGE_kmod-tun SIGNATURE_CHECK; do
+            PACKAGE_ferro-tailscale PACKAGE_kmod-tun SIGNATURE_CHECK; do
             grep -Fx "CONFIG_$setting=y" .config
           done
           test "$(grep -Ec '^CONFIG_TARGET_zte_zx279133_DEVICE_.*=y$' .config)" = 1
