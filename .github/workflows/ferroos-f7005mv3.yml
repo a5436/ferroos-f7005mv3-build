@@ -1,0 +1,94 @@
+name: FerroOS 6.1.0 for F7005MV3
+
+on:
+  push:
+    branches: [ferroos-f7005mv3-v6.1.0]
+    paths:
+      - .github/workflows/ferroos-f7005mv3.yml
+      - ferroos-f7005mv3/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      UPSTREAM: 0c3c1dd12602ead2d88e64524d9de9b8b81785cb
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Linux build tools
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+          sudo apt-get update
+          sudo apt-get install -y build-essential autoconf automake autopoint bison \
+            ccache clang cmake cpio device-tree-compiler flex gawk gettext git gperf \
+            help2man libelf-dev libncurses-dev libssl-dev libtool lld llvm \
+            ninja-build openssl patch pkgconf python3 python3-yaml rsync squashfs-tools \
+            swig texinfo unzip wget xsltproc xxd xz-utils zlib1g-dev zstd
+          rustup target add aarch64-unknown-linux-musl
+          df -h .
+
+      - name: Configure F7005MV3
+        run: |
+          git clone --depth 1 --branch v6.1.0 https://github.com/Heroicus/ZWRT-G100S-17N3.git source
+          cd source
+          test "$(git rev-parse HEAD)" = "$UPSTREAM"
+          git apply --check ../ferroos-f7005mv3/f7005mv3.patch
+          git apply ../ferroos-f7005mv3/f7005mv3.patch
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          cp ../ferroos-f7005mv3/f7005mv3.defconfig .config
+          make defconfig
+          for setting in TARGET_zte_zx279133_DEVICE_zte_f7005mv3 TARGET_ROOTFS_SQUASHFS \
+            PACKAGE_ferro-web PACKAGE_zte-core PACKAGE_shadow-chpasswd PACKAGE_shadow-passwd; do
+            grep -Fx "CONFIG_$setting=y" .config
+          done
+          test "$(grep -Ec '^CONFIG_TARGET_zte_zx279133_DEVICE_.*=y$' .config)" = 1
+
+      - name: Compile firmware
+        working-directory: source
+        run: |
+          make -j"$(nproc)" download
+          make -j"$(nproc)" > ../build.log 2>&1 || {
+            tail -n 180 ../build.log
+            exit 1
+          }
+          tail -n 35 ../build.log
+
+      - name: Validate and collect device images
+        run: |
+          mkdir -p firmware
+          cd source
+          shopt -s nullglob
+          sysupgrade=(bin/targets/zte/zx279133/*-zte_f7005mv3-squashfs-sysupgrade.bin)
+          test "${#sysupgrade[@]}" = 1
+          python3 ../ferroos-f7005mv3/verify.py "${sysupgrade[0]}"
+          cp "${sysupgrade[0]}" ../firmware/F7005MV3-FerroOS-v6.1.0-sysupgrade.bin
+          initramfs=(bin/targets/zte/zx279133/*-zte_f7005mv3-initramfs.itb)
+          if test "${#initramfs[@]}" = 1; then
+            cp "${initramfs[0]}" ../firmware/F7005MV3-FerroOS-v6.1.0-initramfs.itb
+          fi
+          cp .config ../firmware/build.config
+          cd ../firmware
+          images=(*.bin *.itb)
+          sha256sum -- "${images[@]}" > SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FerroOS-6.1.0-F7005MV3
+          path: firmware/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: FerroOS-F7005MV3-build-log
+          path: build.log
+          if-no-files-found: ignore
