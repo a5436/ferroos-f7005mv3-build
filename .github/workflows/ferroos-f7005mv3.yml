@@ -51,11 +51,14 @@ jobs:
           bash ../ferroos-f7005mv3/prepare-tailscale.sh "$PWD"
           ./scripts/feeds update -a
           ./scripts/feeds install -a
+          if test -L package/feeds/packages/tailscale; then
+            unlink package/feeds/packages/tailscale
+          fi
           cp ../ferroos-f7005mv3/f7005mv3.defconfig .config
           make defconfig
           for setting in TARGET_zte_zx279133_DEVICE_zte_f7005mv3 TARGET_ROOTFS_SQUASHFS \
-            PACKAGE_ferro-web PACKAGE_zte-core PACKAGE_shadow-chpasswd PACKAGE_shadow-passwd \
-            PACKAGE_tailscale PACKAGE_kmod-npu-tun SIGNATURE_CHECK; do
+            PACKAGE_ferro-web PACKAGE_zte-core BUSYBOX_CONFIG_PASSWD \
+            PACKAGE_tailscale PACKAGE_kmod-tun SIGNATURE_CHECK; do
             grep -Fx "CONFIG_$setting=y" .config
           done
           test "$(grep -Ec '^CONFIG_TARGET_zte_zx279133_DEVICE_.*=y$' .config)" = 1
@@ -82,6 +85,9 @@ jobs:
           unsquashfs -cat "$RUNNER_TEMP/root.squashfs" etc/config/zte_ota | grep -E "option enabled '0'"
           unsquashfs -cat "$RUNNER_TEMP/root.squashfs" etc/uci-defaults/05-tailscale-firstboot | grep -F '/etc/init.d/tailscale disable'
           unsquashfs -ls "$RUNNER_TEMP/root.squashfs" usr/sbin/tailscaled | grep -F 'usr/sbin/tailscaled'
+          unsquashfs -ll "$RUNNER_TEMP/root.squashfs" bin/passwd usr/bin/passwd | grep -E '/(usr/)?bin/passwd -> .*busybox'
+          unsquashfs -cat "$RUNNER_TEMP/root.squashfs" usr/sbin/tailscaled > "$RUNNER_TEMP/packaged-tailscaled"
+          cmp "$RUNNER_TEMP/packaged-tailscaled" package/ferro-tailscale/files/tailscaled
           if unsquashfs -ls "$RUNNER_TEMP/root.squashfs" | grep -F '/etc/tailscale/tailscaled.state'; then
             echo 'Tailscale credentials or state must not be included.'
             exit 1

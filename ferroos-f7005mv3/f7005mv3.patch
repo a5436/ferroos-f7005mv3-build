@@ -1,3 +1,15 @@
+diff --git a/package/kernel/linux/modules/zte.mk b/package/kernel/linux/modules/zte.mk
+index 2ff8a05..fcb7097 100644
+--- a/package/kernel/linux/modules/zte.mk
++++ b/package/kernel/linux/modules/zte.mk
+@@ -147,7 +147,6 @@ define KernelPackage/npu-tun
+   SUBMENU:=$(NETWORK_SUPPORT_MENU)
+   TITLE:=NPU-accelerated universal TUN/TAP direct-injection driver
+   DEPENDS:=@TARGET_zte +kmod-zte-npu
+-  PROVIDES:=kmod-tun
+   KCONFIG:=CONFIG_TUN
+   FILES:=$(LINUX_DIR)/drivers/net/tun.ko
+   AUTOLOAD:=$(call AutoLoad,30,tun)
 diff --git a/package/network/services/dropbear/files/dropbear.config b/package/network/services/dropbear/files/dropbear.config
 index 7957cd6..8d976e7 100644
 --- a/package/network/services/dropbear/files/dropbear.config
@@ -441,3 +453,16 @@ index 8be9b8b..593defd 100755
  # ZX279201 companion boards: the SoC XMAC0 conduit (eth0) carries all lan1
  # traffic but is not a bridge port. Bind it to an unaddressed interface so
  # netifd keeps it administratively up across network reloads (otherwise a
+diff --git a/target/linux/zte/zx279133/target.mk b/target/linux/zte/zx279133/target.mk
+index fd13c14..a665472 100644
+--- a/target/linux/zte/zx279133/target.mk
++++ b/target/linux/zte/zx279133/target.mk
+@@ -15,7 +15,7 @@ KERNELNAME:=Image dtbs
+ # 6. Cortex-A53 multicore RPS/XPS steering & CPUFreq scaling
+ DEFAULT_PACKAGES += \
+ 	kmod-zte-npu \
+-	kmod-npu-tun \
++	kmod-tun \
+ 	kmod-zte-fnoffload \
+ 	kmod-nf-flow \
+ 	kmod-nft-offload \

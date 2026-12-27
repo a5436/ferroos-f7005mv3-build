@@ -8,6 +8,7 @@ PKG_LICENSE:=BSD-3-Clause
 PKG_FILE_DEPENDS:=$(CURDIR)/files
 
 include $(INCLUDE_DIR)/package.mk
+RSTRIP:=:
 
 define Package/tailscale
   SECTION:=net
@@ -15,7 +16,7 @@ define Package/tailscale
   SUBMENU:=VPN
   TITLE:=Tailscale for FerroOS (F7005MV3)
   URL:=https://github.com/GuNanOvO/openwrt-tailscale
-  DEPENDS:=@TARGET_zte_zx279133 +ca-bundle +kmod-npu-tun
+  DEPENDS:=@TARGET_zte_zx279133 +ca-bundle +kmod-tun
 endef
 
 define Package/tailscale/conffiles
