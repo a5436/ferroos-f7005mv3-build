@@ -19,7 +19,7 @@ jobs:
       UPSTREAM: 0c3c1dd12602ead2d88e64524d9de9b8b81785cb
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
@@ -35,6 +35,11 @@ jobs:
           rustup target add aarch64-unknown-linux-musl
           df -h .
 
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.27.4'
+          cache: false
+
       - name: Configure F7005MV3
         run: |
           git clone --depth 1 --branch v6.1.0 https://github.com/Heroicus/ZWRT-G100S-17N3.git source
@@ -42,12 +47,15 @@ jobs:
           test "$(git rev-parse HEAD)" = "$UPSTREAM"
           git apply --check ../ferroos-f7005mv3/f7005mv3.patch
           git apply ../ferroos-f7005mv3/f7005mv3.patch
+          cp ../ferroos-f7005mv3/feeds.conf feeds.conf
+          bash ../ferroos-f7005mv3/prepare-tailscale.sh "$PWD"
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           cp ../ferroos-f7005mv3/f7005mv3.defconfig .config
           make defconfig
           for setting in TARGET_zte_zx279133_DEVICE_zte_f7005mv3 TARGET_ROOTFS_SQUASHFS \
-            PACKAGE_ferro-web PACKAGE_zte-core PACKAGE_shadow-chpasswd PACKAGE_shadow-passwd; do
+            PACKAGE_ferro-web PACKAGE_zte-core PACKAGE_shadow-chpasswd PACKAGE_shadow-passwd \
+            PACKAGE_tailscale PACKAGE_kmod-npu-tun SIGNATURE_CHECK; do
             grep -Fx "CONFIG_$setting=y" .config
           done
           test "$(grep -Ec '^CONFIG_TARGET_zte_zx279133_DEVICE_.*=y$' .config)" = 1
@@ -70,23 +78,35 @@ jobs:
           sysupgrade=(bin/targets/zte/zx279133/*-zte_f7005mv3-squashfs-sysupgrade.bin)
           test "${#sysupgrade[@]}" = 1
           python3 ../ferroos-f7005mv3/verify.py "${sysupgrade[0]}"
+          tar -xOf "${sysupgrade[0]}" sysupgrade-zte_f7005mv3/root > "$RUNNER_TEMP/root.squashfs"
+          unsquashfs -cat "$RUNNER_TEMP/root.squashfs" etc/config/zte_ota | grep -E "option enabled '0'"
+          unsquashfs -cat "$RUNNER_TEMP/root.squashfs" etc/uci-defaults/05-tailscale-firstboot | grep -F '/etc/init.d/tailscale disable'
+          unsquashfs -ls "$RUNNER_TEMP/root.squashfs" usr/sbin/tailscaled | grep -F 'usr/sbin/tailscaled'
+          if unsquashfs -ls "$RUNNER_TEMP/root.squashfs" | grep -F '/etc/tailscale/tailscaled.state'; then
+            echo 'Tailscale credentials or state must not be included.'
+            exit 1
+          fi
           cp "${sysupgrade[0]}" ../firmware/F7005MV3-FerroOS-v6.1.0-sysupgrade.bin
           initramfs=(bin/targets/zte/zx279133/*-zte_f7005mv3-initramfs.itb)
           if test "${#initramfs[@]}" = 1; then
             cp "${initramfs[0]}" ../firmware/F7005MV3-FerroOS-v6.1.0-initramfs.itb
           fi
           cp .config ../firmware/build.config
+          manifests=(bin/targets/zte/zx279133/*-zte_f7005mv3.manifest)
+          if test "${#manifests[@]}" = 1; then
+            cp "${manifests[0]}" ../firmware/packages.manifest
+          fi
           cd ../firmware
           images=(*.bin *.itb)
           sha256sum -- "${images[@]}" > SHA256SUMS
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: FerroOS-6.1.0-F7005MV3
           path: firmware/
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: FerroOS-F7005MV3-build-log
