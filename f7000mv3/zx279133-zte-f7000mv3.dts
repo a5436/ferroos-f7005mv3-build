@@ -7,6 +7,10 @@
 	model = "ZTE ZXHN F7000MV3";
 	compatible = "zte,f7000mv3", "zte,zx279133";
 
+	aliases {
+		i2c0 = &i2c1;
+	};
+
 	reserved-memory {
 		/* Keep the ZX279133 secure monitor region used by the reference ONU. */
 		buffer@9ff70000 {
@@ -41,8 +45,97 @@
 	status = "disabled";
 };
 
+/* The OEM GN28L97 is on the 14f04000 I2C controller. Leave PON TX disabled. */
+&i2c1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c1_pins>;
+	status = "okay";
+};
+
+&pwm_pins {
+	pins = "p0-13";
+};
+
+&pinctrl {
+	/* OEM S45BSP_power_and_driver_cap, board VID 11. */
+	zte,pad-cfg = <0x58 0x228420a2>;
+};
+
 &spifc {
-	status = "disabled";
+	spi-max-frequency = <25000000>;
+	status = "okay";
+
+	flash@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		read-only;
+		partitions-only;
+		spi-max-frequency = <25000000>;
+		spi-rx-bus-width = <1>;
+		spi-tx-bus-width = <1>;
+
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			partition@0 {
+				label = "u-boot";
+				reg = <0x00000000 0x00300000>;
+				read-only;
+			};
+			partition@300000 {
+				label = "others";
+				reg = <0x00300000 0x00200000>;
+				read-only;
+			};
+			partition@500000 {
+				label = "parameter tags";
+				reg = <0x00500000 0x00200000>;
+				read-only;
+			};
+			partition@700000 {
+				label = "wlan";
+				reg = <0x00700000 0x00200000>;
+				read-only;
+			};
+			partition@900000 {
+				label = "usercfg";
+				reg = <0x00900000 0x00800000>;
+				read-only;
+			};
+			partition@1100000 {
+				label = "middle";
+				reg = <0x01100000 0x00600000>;
+				read-only;
+			};
+			partition@1700000 {
+				label = "kernel1";
+				reg = <0x01700000 0x02800000>;
+				read-only;
+			};
+			partition@3f00000 {
+				label = "kernel2";
+				reg = <0x03f00000 0x02800000>;
+				read-only;
+			};
+			partition@6700000 {
+				label = "osgi1";
+				reg = <0x06700000 0x03200000>;
+				read-only;
+			};
+			partition@9900000 {
+				label = "osgi2";
+				reg = <0x09900000 0x03200000>;
+				read-only;
+			};
+			partition@cb00000 {
+				label = "plugin_data";
+				reg = <0x0cb00000 0x03500000>;
+				read-only;
+			};
+		};
+	};
 };
 
 &usb3 {

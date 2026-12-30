@@ -1,15 +1,15 @@
-name: ZWRT F7000MV3 RAM test
+name: ZWRT F7000MV3 optical diagnostics
 
 on:
   push:
-    branches: [zwrt-f7000mv3-ram]
+    branches: [zwrt-f7000mv3-readonly]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: f7000mv3-ram-${{ github.ref }}
+  group: f7000mv3-readonly-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -43,7 +43,7 @@ jobs:
           ./scripts/feeds install -a
           make defconfig
           for setting in TARGET_zte_zx279133_DEVICE_zte_f7000mv3 TARGET_ROOTFS_INITRAMFS \
-            PACKAGE_kmod-zte-direct-ge SIGNATURE_CHECK; do
+            PACKAGE_kmod-zte-direct-ge PACKAGE_i2c-tools SIGNATURE_CHECK; do
             grep -Fx "CONFIG_$setting=y" .config
           done
           test "$(grep -Ec '^CONFIG_TARGET_zte_zx279133_DEVICE_.*=y$' .config)" = 1
@@ -73,17 +73,28 @@ jobs:
           dtb="$RUNNER_TEMP/f7000mv3.dtb"
           test "$(fdtget "$dtb" / model)" = 'ZTE ZXHN F7000MV3'
           test "$(fdtget "$dtb" / compatible)" = 'zte,f7000mv3 zte,zx279133'
-          test "$(fdtget "$dtb" /soc/spi@10d0f000 status)" = disabled
+          test "$(fdtget "$dtb" /soc/spi@10d0f000 status)" = okay
+          test "$(fdtget "$dtb" /soc/i2c@14f04000 status)" = okay
+          flash=/soc/spi@10d0f000/flash@0
+          fdtget "$dtb" "$flash" read-only
+          partitions="$flash/partitions"
+          test "$(fdtget -l "$dtb" "$partitions" | wc -l)" = 11
+          for partition in $(fdtget -l "$dtb" "$partitions"); do
+            fdtget "$dtb" "$partitions/$partition" read-only
+          done
+          if fdtget -l "$dtb" /soc/ethernet@19000000 | grep -Fx pon; then
+            exit 1
+          fi
           test "$(fdtget "$dtb" /nand-controller@1000000 status)" = disabled
           mkdir firmware
-          cp "$image" firmware/ZWRT-F7000MV3-ram-test.itb
+          cp "$image" firmware/ZWRT-F7000MV3-readonly-test.itb
           cp source/.config firmware/build.config
           cd firmware
-          sha256sum ZWRT-F7000MV3-ram-test.itb > SHA256SUMS
+          sha256sum ZWRT-F7000MV3-readonly-test.itb > SHA256SUMS
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ZWRT-F7000MV3-ram-test
+          name: ZWRT-F7000MV3-readonly-test
           path: firmware/
           if-no-files-found: error
 

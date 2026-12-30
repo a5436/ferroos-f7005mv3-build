@@ -27,6 +27,16 @@ shutil.copyfile(
 shutil.copyfile(profile / "feeds.conf", source / "feeds.conf")
 shutil.copyfile(profile / "ram-only.defconfig", source / ".config")
 
+# Use the existing strict-read-only HYF2GQ4UTACAE probe on this board too.
+spinand = target / "patches-7.3/191-mtd-g100p-hyf2gq4utacae-readonly.patch"
+replace_once(spinand, "@@ -1446,6 +1467,28 @@", "@@ -1446,6 +1467,29 @@")
+replace_once(
+    spinand,
+    '+\t     of_machine_is_compatible("zte,g100s-17n3"))) {',
+    '+\t     of_machine_is_compatible("zte,g100s-17n3") ||\n'
+    '+\t     of_machine_is_compatible("zte,f7000mv3"))) {',
+)
+
 network = target / "zx279133/base-files/etc/board.d/02_network"
 replace_once(
     network,
