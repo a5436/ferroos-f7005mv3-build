@@ -60,6 +60,7 @@ jobs:
           fi
 
       - name: Compile ZWRT
+        id: compile
         working-directory: source
         run: |
           make -j"$(nproc)" download > ../build.log 2>&1 || { tail -n 150 ../build.log; exit 1; }
@@ -72,6 +73,7 @@ jobs:
 
       - name: Verify FIT and collect RAM image
         run: |
+          set -x
           shopt -s nullglob
           output=source/bin/targets/zte/zx279133
           images=("$output"/*-zte_f7000mv3-initramfs.itb)
@@ -97,7 +99,7 @@ jobs:
           if fdtget -l "$dtb" /soc/ethernet@19000000 | grep -Fx pon; then
             exit 1
           fi
-          test "$(fdtget "$dtb" /nand-controller@1000000 status)" = disabled
+          test "$(fdtget "$dtb" /soc/nand-controller@1000000 status)" = disabled
           mkdir firmware
           cp "$image" firmware/ZWRT-F7000MV3-readonly-test.itb
           cp source/.config firmware/build.config
@@ -116,3 +118,13 @@ jobs:
           name: ZWRT-F7000MV3-build-log
           path: build.log
           if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: failure() && steps.compile.outcome == 'success'
+        with:
+          name: unverified-build-diagnostics
+          path: |
+            source/bin/targets/zte/zx279133/*-zte_f7000mv3-initramfs.itb
+            source/.config
+          include-hidden-files: true
+          if-no-files-found: warn
