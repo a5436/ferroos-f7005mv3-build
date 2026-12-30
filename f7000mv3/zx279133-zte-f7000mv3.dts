@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
+/dts-v1/;
+
+#include "zx279133-xgpon-onu.dtsi"
+
+/ {
+	model = "ZTE ZXHN F7000MV3";
+	compatible = "zte,f7000mv3", "zte,zx279133";
+
+	reserved-memory {
+		/* Keep the ZX279133 secure monitor region used by the reference ONU. */
+		buffer@9ff70000 {
+			reg = <0x0 0x9ff70000 0x0 0x00090000>;
+			no-map;
+		};
+	};
+};
+
+&mdio0 {
+	phy10: ethernet-phy@a {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		reg = <0xa>;
+	};
+};
+
+&direct_ge_ports {
+	/* The OEM enables SMAC0..3. Silkscreen order needs a link test. */
+	port@0 {
+		reg = <0>;
+		phy-handle = <&phy10>;
+		phy-mode = "gmii";
+	};
+};
+
+&nppt {
+	/* The shared datapath still needs the XPCS, even for SMAC-only traffic. */
+	/delete-node/ pon;
+};
+
+&pon_i2c {
+	status = "disabled";
+};
+
+&spifc {
+	status = "disabled";
+};
+
+&usb3 {
+	status = "disabled";
+};
