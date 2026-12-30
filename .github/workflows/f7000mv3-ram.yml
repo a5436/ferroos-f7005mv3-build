@@ -33,12 +33,20 @@ jobs:
             openssl patch pkgconf python3 python3-yaml rsync squashfs-tools swig \
             texinfo u-boot-tools unzip wget xsltproc xxd xz-utils zlib1g-dev zstd
 
+      - name: Install Rust cross-compilation target
+        run: rustup target add aarch64-unknown-linux-musl
+
       - name: Configure RAM-only profile
         run: |
           git clone --depth 1 --branch v6.1.0 https://github.com/Heroicus/ZWRT-G100S-17N3.git source
           test "$(git -C source rev-parse HEAD)" = "$UPSTREAM"
           python3 f7000mv3/prepare.py source
           cd source
+          cargo fetch --locked --target aarch64-unknown-linux-musl \
+            --manifest-path package/zte/zte-rs/Cargo.toml
+          cargo metadata --offline --locked --format-version 1 \
+            --filter-platform aarch64-unknown-linux-musl \
+            --manifest-path package/zte/zte-rs/Cargo.toml >/dev/null
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           make defconfig
@@ -55,7 +63,11 @@ jobs:
         working-directory: source
         run: |
           make -j"$(nproc)" download > ../build.log 2>&1 || { tail -n 150 ../build.log; exit 1; }
-          make -j"$(nproc)" >> ../build.log 2>&1 || { tail -n 180 ../build.log; exit 1; }
+          make -j"$(nproc)" V=s >> ../build.log 2>&1 || {
+            grep -nEi 'error(\[[^]]+\])?:|failed to build|no space left' ../build.log | tail -n 50 || true
+            tail -n 180 ../build.log
+            exit 1
+          }
           tail -n 25 ../build.log
 
       - name: Verify FIT and collect RAM image
