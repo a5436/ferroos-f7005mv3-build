@@ -1,4 +1,4 @@
-"""Install the F7000MV3 RAM-only profile into the pinned ZWRT source tree."""
+"""Install the F7000MV3 experimental sysupgrade profile into ZWRT."""
 
 import shutil
 import sys
@@ -25,7 +25,7 @@ shutil.copyfile(
     target / "image/boards/community/zte_f7000mv3.mk",
 )
 shutil.copyfile(profile / "feeds.conf", source / "feeds.conf")
-shutil.copyfile(profile / "ram-only.defconfig", source / ".config")
+shutil.copyfile(profile / "experimental.defconfig", source / ".config")
 
 # Use the existing strict-read-only HYF2GQ4UTACAE probe on this board too.
 spinand = target / "patches-7.3/191-mtd-g100p-hyf2gq4utacae-readonly.patch"

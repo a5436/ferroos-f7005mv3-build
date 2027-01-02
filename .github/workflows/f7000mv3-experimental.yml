@@ -1,15 +1,15 @@
-name: ZWRT F7000MV3 optical diagnostics
+name: ZWRT F7000MV3 experimental sysupgrade
 
 on:
   push:
-    branches: [zwrt-f7000mv3-readonly]
+    branches: [zwrt-f7000mv3-experimental]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: f7000mv3-readonly-${{ github.ref }}
+  group: f7000mv3-experimental-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -36,7 +36,7 @@ jobs:
       - name: Install Rust cross-compilation target
         run: rustup target add aarch64-unknown-linux-musl
 
-      - name: Configure RAM-only profile
+      - name: Configure experimental sysupgrade profile
         run: |
           git clone --depth 1 --branch v6.1.0 https://github.com/Heroicus/ZWRT-G100S-17N3.git source
           test "$(git -C source rev-parse HEAD)" = "$UPSTREAM"
@@ -50,12 +50,12 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           make defconfig
-          for setting in TARGET_zte_zx279133_DEVICE_zte_f7000mv3 TARGET_ROOTFS_INITRAMFS \
+          for setting in TARGET_zte_zx279133_DEVICE_zte_f7000mv3 TARGET_ROOTFS_SQUASHFS \
             PACKAGE_kmod-zte-direct-ge PACKAGE_i2c-tools SIGNATURE_CHECK; do
             grep -Fx "CONFIG_$setting=y" .config
           done
           test "$(grep -Ec '^CONFIG_TARGET_zte_zx279133_DEVICE_.*=y$' .config)" = 1
-          if grep -E '^CONFIG_(TARGET_ROOTFS_(SQUASHFS|INITRAMFS_SEPARATE)|PACKAGE_(kmod-(cfg80211|mac80211|mt76[^=]*|mt79[^=]*|ath[0-9][^=]*|zte-npu-pon)|wpad[^=]*|hostapd[^=]*|wifi-scripts|wireless-regdb|zte-wifi7-runtime|zte-wlan-caldata))=y$' .config; then
+          if grep -E '^CONFIG_(TARGET_ROOTFS_INITRAMFS|PACKAGE_(kmod-(cfg80211|mac80211|mt76[^=]*|mt79[^=]*|ath[0-9][^=]*|zte-npu-pon)|wpad[^=]*|hostapd[^=]*|wifi-scripts|wireless-regdb|zte-wifi7-runtime|zte-wlan-caldata))=y$' .config; then
             exit 1
           fi
 
@@ -71,16 +71,17 @@ jobs:
           }
           tail -n 25 ../build.log
 
-      - name: Verify FIT and collect RAM image
+      - name: Verify layout and collect experimental image
         run: |
           set -x
           shopt -s nullglob
           output=source/bin/targets/zte/zx279133
-          images=("$output"/*-zte_f7000mv3-initramfs.itb)
-          upgrades=("$output"/*-sysupgrade.bin)
-          test "${#images[@]}" = 1
-          test "${#upgrades[@]}" = 0
-          image="${images[0]}"
+          upgrades=("$output"/*-zte_f7000mv3-squashfs-sysupgrade.bin)
+          test "${#upgrades[@]}" = 1
+          upgrade="${upgrades[0]}"
+          python3 f7000mv3/verify.py "$upgrade"
+          tar -xOf "$upgrade" sysupgrade-zte_f7000mv3/kernel > "$RUNNER_TEMP/f7000mv3-kernel.itb"
+          image="$RUNNER_TEMP/f7000mv3-kernel.itb"
           dumpimage -l "$image"
           test "$(fdtget "$image" /configurations default)" = config-1
           dumpimage -T flat_dt -p 1 -o "$RUNNER_TEMP/f7000mv3.dtb" "$image"
@@ -92,23 +93,25 @@ jobs:
           flash=/soc/spi@10d0f000/flash@0
           fdtget "$dtb" "$flash" read-only
           partitions="$flash/partitions"
-          test "$(fdtget -l "$dtb" "$partitions" | wc -l)" = 11
+          test "$(fdtget -l "$dtb" "$partitions" | wc -l)" = 8
           for partition in $(fdtget -l "$dtb" "$partitions"); do
             fdtget "$dtb" "$partitions/$partition" read-only
           done
+          test "$(fdtget -t x "$dtb" "$partitions/partition@1700000" reg)" = '1700000 1000000'
+          test "$(fdtget -t x "$dtb" "$partitions/partition@2700000" reg)" = '2700000 d500000'
           if fdtget -l "$dtb" /soc/ethernet@19000000 | grep -Fx pon; then
             exit 1
           fi
           test "$(fdtget "$dtb" /soc/nand-controller@1000000 status)" = disabled
           mkdir firmware
-          cp "$image" firmware/ZWRT-F7000MV3-readonly-test.itb
+          cp "$upgrade" firmware/ZWRT-F7000MV3-experimental-sysupgrade.bin
           cp source/.config firmware/build.config
           cd firmware
-          sha256sum ZWRT-F7000MV3-readonly-test.itb > SHA256SUMS
+          sha256sum ZWRT-F7000MV3-experimental-sysupgrade.bin > SHA256SUMS
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ZWRT-F7000MV3-readonly-test
+          name: ZWRT-F7000MV3-experimental-sysupgrade
           path: firmware/
           if-no-files-found: error
 
@@ -124,7 +127,7 @@ jobs:
         with:
           name: unverified-build-diagnostics
           path: |
-            source/bin/targets/zte/zx279133/*-zte_f7000mv3-initramfs.itb
+            source/bin/targets/zte/zx279133/*-zte_f7000mv3-squashfs-sysupgrade.bin
             source/.config
           include-hidden-files: true
           if-no-files-found: warn

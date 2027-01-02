@@ -109,29 +109,16 @@
 				reg = <0x01100000 0x00600000>;
 				read-only;
 			};
+			/* Proposed persistent layout. Keep the last 4 MiB unmapped. */
 			partition@1700000 {
-				label = "kernel1";
-				reg = <0x01700000 0x02800000>;
+				label = "kernel";
+				reg = <0x01700000 0x01000000>;
 				read-only;
 			};
-			partition@3f00000 {
-				label = "kernel2";
-				reg = <0x03f00000 0x02800000>;
-				read-only;
-			};
-			partition@6700000 {
-				label = "osgi1";
-				reg = <0x06700000 0x03200000>;
-				read-only;
-			};
-			partition@9900000 {
-				label = "osgi2";
-				reg = <0x09900000 0x03200000>;
-				read-only;
-			};
-			partition@cb00000 {
-				label = "plugin_data";
-				reg = <0x0cb00000 0x03500000>;
+			partition@2700000 {
+				compatible = "linux,ubi";
+				label = "ubi";
+				reg = <0x02700000 0x0d500000>;
 				read-only;
 			};
 		};
